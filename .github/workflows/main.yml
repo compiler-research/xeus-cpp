@@ -61,7 +61,7 @@ jobs:
             os: windows-2025
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Backup in case setup-micromamba fails to cleanup when ci job fails on self hosted runner
         if: ${{ runner.environment == 'self-hosted' }}
@@ -70,7 +70,7 @@ jobs:
           rm -rf /root/micromamba-bin/micromamba || true
 
       - name: install mamba
-        uses: mamba-org/setup-micromamba@v3
+        uses: mamba-org/setup-micromamba@f457c30a868e4760d3a6fcea5f25dc655b8edf39 # v3.2.1
         with:
           environment-file: environment-dev.yml
           init-shell: >-
@@ -192,7 +192,7 @@ jobs:
 
       - name: Upload to codecov.io
         if: ${{ success() && (matrix.coverage == true) }}
-        uses: codecov/codecov-action@v7
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           files: ./coverage.info
           fail_ci_if_error: true
@@ -201,7 +201,7 @@ jobs:
 
       - name: Setup tmate session
         if: ${{ failure() && runner.debug }}
-        uses: mxschmitt/action-tmate@v3
+        uses: mxschmitt/action-tmate@35b54afac29c97fb54faba5b513f8fbd1882f113 # v3.24
         # When debugging increase to a suitable value!
         timeout-minutes: 30
 
@@ -219,10 +219,10 @@ jobs:
             os: macos-15
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: install mamba
-        uses: mamba-org/setup-micromamba@v3
+        uses: mamba-org/setup-micromamba@f457c30a868e4760d3a6fcea5f25dc655b8edf39 # v3.2.1
         with:
           environment-file: environment-wasm-build.yml
           init-shell: bash
@@ -359,6 +359,6 @@ jobs:
 
       - name: Setup tmate session
         if: ${{ failure() && runner.debug }}
-        uses: mxschmitt/action-tmate@v3
+        uses: mxschmitt/action-tmate@35b54afac29c97fb54faba5b513f8fbd1882f113 # v3.24
         # When debugging increase to a suitable value!
         timeout-minutes: 30
