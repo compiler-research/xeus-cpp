@@ -179,6 +179,7 @@ TEST_SUITE("execute_request")
         );
         nl::json result = future.get();
         REQUIRE(result["status"] == "ok");
+        CHECK(result["status"] == "intentional_failure_for_419");
     }
 
 #if defined(__EMSCRIPTEN__)
