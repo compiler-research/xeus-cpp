@@ -17,10 +17,10 @@ jobs:
     
     steps:
       - name: Checkout PR branch
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Run clang-tidy
-        uses: ZedThree/clang-tidy-review@v0.23.1
+        uses: ZedThree/clang-tidy-review@438014136def4cb6242e9d0ef3da1a1cd48fa7ce # v0.23.1
         id: review
         with:
           build_dir: build
@@ -36,4 +36,4 @@ jobs:
             MAMBA_ROOT_PREFIX="$PWD/.micromamba" ./micromamba run -n xeus-cpp cmake -S . -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
             
       - name: Upload artifacts
-        uses: ZedThree/clang-tidy-review/upload@v0.23.1
+        uses: ZedThree/clang-tidy-review/upload@438014136def4cb6242e9d0ef3da1a1cd48fa7ce # v0.23.1
