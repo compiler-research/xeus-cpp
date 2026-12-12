@@ -142,6 +142,7 @@ jobs:
         if: ${{ runner.os != 'windows' }}
         shell: bash -l {0}
         run: |
+          set -e
           cd build
           make install -j ${{ env.ncpus }}
           make -j ${{ env.ncpus }} check-xeus-cpp

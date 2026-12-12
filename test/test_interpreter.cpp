@@ -106,6 +106,47 @@ TEST_SUITE("execute_request")
         REQUIRE(std::cerr.rdbuf() == cerr_before);
     }
 #endif
+
+    TEST_CASE("doctest output bypasses interpreter std::cout redirection")
+    {
+        std::vector<const char*> Args = {};
+#if defined(__EMSCRIPTEN__)
+        Args = {"-Xclang", "-iwithsysroot/include/compat"};
+#endif
+        xcpp::interpreter interpreter((int)Args.size(), Args.data());
+
+        const auto* opts = doctest::getContextOptions();
+        REQUIRE(opts != nullptr);
+        REQUIRE(opts->cout != nullptr);
+        REQUIRE(opts->cout != &std::cout);
+        REQUIRE(opts->cout->rdbuf() != std::cout.rdbuf());
+
+        xeus::execute_request_config config;
+        config.silent = false;
+        config.store_history = false;
+        config.allow_stdin = false;
+
+        nl::json header = nl::json::object();
+        xeus::xrequest_context::guid_list id = {};
+        xeus::xrequest_context context(header, id);
+
+        std::promise<nl::json> promise;
+        auto callback = [&promise](nl::json result) { promise.set_value(result); };
+
+        interpreter.execute_request(
+            std::move(context),
+            std::move(callback),
+            "int doctest_cout_check = 42;",
+            std::move(config),
+            nl::json::object()
+        );
+        nl::json reply = promise.get_future().get();
+        REQUIRE(reply["status"] == "ok");
+        REQUIRE(opts->cout->rdbuf() != std::cout.rdbuf());
+
+        StreamRedirectRAII redirect(std::cout);
+        REQUIRE(opts->cout->rdbuf() != std::cout.rdbuf());
+    }
     TEST_CASE("stl")
     {
         std::vector<const char*> Args = {
