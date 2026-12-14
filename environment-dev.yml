@@ -9,7 +9,7 @@ dependencies:
   - sel(win): cxx-compiler
   - sel(linux): cxx-compiler
   # Host dependencies
-  - xeus>=6.0.0
+  - xeus>=7.0.0,<8.0
   - xeus-zmq
   - nlohmann_json
   - nlohmann_json-abi
