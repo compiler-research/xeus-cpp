@@ -91,8 +91,8 @@ if(EMSCRIPTEN)
         add_custom_command(TARGET test_xeus_cpp POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy
             ${CPPINTEROP_LIBRARIES}
-            ${XEUS_CPP_TEST_BINARY_DIRECTORY}/libclangCppInterOp.so
-            COMMENT "Copying libclangCppInterOp.so to the test directory"
+            ${XEUS_CPP_TEST_BINARY_DIRECTORY}/lib${XEUS_CPP_CPPINTEROP_TARGET}.so
+            COMMENT "Copying lib${XEUS_CPP_CPPINTEROP_TARGET}.so to the test directory"
         )
     endif ()
 

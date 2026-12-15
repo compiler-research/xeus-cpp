@@ -104,27 +104,34 @@ if (CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     if(CppInterOp_FOUND)
         message(STATUS "Found CppInterOp: config=${CPPINTEROP_CMAKE_DIR} dir=${CPPINTEROP_INSTALL_PREFIX} (found version=${CPPINTEROP_VERSION} compatible with Clang ${CPPINTEROP_LLVM_VERSION_MAJOR}.x)")
     endif()
+    set(XEUS_CPP_CPPINTEROP_TARGET ${CPPINTEROP_EXPORTED_TARGETS})
     if(EMSCRIPTEN)
       set(XEUS_CPP_CPPINTEROP_SHARED_JSON "")
       if (CPPINTEROP_SHARED_LIB)
         set(XEUS_CPP_CPPINTEROP_SHARED_JSON
-            ",\n      \"libclangCppInterOp.so\": \"lib/libclangCppInterOp.so\"")
+            ",\n      \"lib${XEUS_CPP_CPPINTEROP_TARGET}.so\": \"lib/lib${XEUS_CPP_CPPINTEROP_TARGET}.so\"")
       endif ()
     endif ()
     set(XEUS_CPP_TEST_BINARY_DIRECTORY "${CMAKE_BINARY_DIR}/test/")
 else ()
     set(XEUS_CPP_TEST_BINARY_DIRECTORY "${CMAKE_BINARY_DIR}/bin/")
+    # CppInterOp 2.1 renamed its library from clangCppInterOp.
+    if (TARGET CppInterOp)
+        set(XEUS_CPP_CPPINTEROP_TARGET CppInterOp)
+    else ()
+        set(XEUS_CPP_CPPINTEROP_TARGET clangCppInterOp)
+    endif ()
     get_target_property(
         CPPINTEROP_LIBRARY_TYPE
-        clangCppInterOp
+        ${XEUS_CPP_CPPINTEROP_TARGET}
         TYPE
     )
 
     if(CPPINTEROP_LIBRARY_TYPE STREQUAL "SHARED_LIBRARY")
          set(CPPINTEROP_SHARED_LIB TRUE)
-         set(CPPINTEROP_LIBRARIES "${CMAKE_BINARY_DIR}/lib/libclangCppInterOp.so.${LLVM_VERSION_MAJOR}.${LLVM_VERSION_MINOR}")
+         set(CPPINTEROP_LIBRARIES "${CMAKE_BINARY_DIR}/lib/lib${XEUS_CPP_CPPINTEROP_TARGET}.so.${LLVM_VERSION_MAJOR}.${LLVM_VERSION_MINOR}")
 	     set(XEUS_CPP_CPPINTEROP_SHARED_JSON
-            ",\n      \"libclangCppInterOp.so\": \"lib/libclangCppInterOp.so\"")
+            ",\n      \"lib${XEUS_CPP_CPPINTEROP_TARGET}.so\": \"lib/lib${XEUS_CPP_CPPINTEROP_TARGET}.so\"")
      endif ()
 endif ()
 
@@ -362,7 +369,7 @@ macro(xeus_cpp_create_target target_name linkage output_name)
         endif()
 
         # Existing target_link_libraries call, adjusted for clarity
-        target_link_libraries(${target_name} PUBLIC ${XEUS_CPP_XEUS_TARGET} clangCppInterOp pugixml argparse::argparse)
+        target_link_libraries(${target_name} PUBLIC ${XEUS_CPP_XEUS_TARGET} ${XEUS_CPP_CPPINTEROP_TARGET} pugixml argparse::argparse)
 
         # Ensure all linked libraries use the same runtime library
         if (MSVC)
@@ -383,9 +390,9 @@ macro(xeus_cpp_create_target target_name linkage output_name)
         endif()
 
         # Curl initialised specifically for xassist
-        target_link_libraries(${target_name} PUBLIC ${XEUS_CPP_XEUS_TARGET} clangCppInterOp pugixml argparse::argparse CURL::libcurl)
+        target_link_libraries(${target_name} PUBLIC ${XEUS_CPP_XEUS_TARGET} ${XEUS_CPP_CPPINTEROP_TARGET} pugixml argparse::argparse CURL::libcurl)
     else ()
-        target_link_libraries(${target_name} PUBLIC ${XEUS_CPP_XEUS_TARGET} clangCppInterOp pugixml argparse::argparse)
+        target_link_libraries(${target_name} PUBLIC ${XEUS_CPP_XEUS_TARGET} ${XEUS_CPP_CPPINTEROP_TARGET} pugixml argparse::argparse)
     endif()
     
     if (WIN32 OR CYGWIN)
