@@ -9,6 +9,7 @@ on_rtd = os.environ.get('READTHEDOCS', None) == 'True'
 if on_rtd:
     XEUS_CPP_ROOT = os.path.abspath('../..')
     command_emscripten = f'''
+set -e
 cd ../../;
 curl -L https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xvj bin/micromamba;
 export PATH="$PWD/bin:$PATH";
