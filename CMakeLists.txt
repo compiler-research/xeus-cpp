@@ -261,10 +261,6 @@ macro(xeus_cpp_set_common_options target_name)
         target_compile_options(${target_name} PUBLIC -fexceptions)
     endif ()
 
-    if (NOT EMSCRIPTEN AND CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU|Intel")
-        target_compile_options(${target_name} PUBLIC -Wunused-parameter -Wextra -Wreorder)
-    endif ()
-
     if (APPLE)
         set_target_properties(${target_name} PROPERTIES
             MACOSX_RPATH ON
