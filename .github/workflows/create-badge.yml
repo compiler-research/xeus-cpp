@@ -1,23 +1,49 @@
 name: Jupyter Lite preview comment
+
+# Once per pull request, a link to the Read the Docs preview of its Jupyter
+# Lite build. On workflow_run of CI, not pull_request_target, which GitHub
+# blocks in public repositories by default: the base branch's workflow, with
+# a token that can comment, which never checks out or runs the pull
+# request's code. It comes with the first CI run, so only on pull requests
+# into main, which CI runs on.
 on:
-  pull_request_target:
-    types: [opened]
+  workflow_run:
+    workflows: [CI]
+    types: [requested]
+
+permissions: {}
 
 jobs:
-  binder:
+  comment:
+    if: github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Two pushes in a row must not both find no comment and post one.
+    concurrency:
+      group: >-
+        lite-preview-${{ github.event.workflow_run.head_repository.full_name
+        }}:${{ github.event.workflow_run.head_branch }}
     permissions:
       pull-requests: write
     steps:
-    - name: comment on PR with Jupyter Lite link
-      uses: actions/github-script@v9
-      with:
-        github-token: ${{secrets.GITHUB_TOKEN}}
-        script: |
-          var PR_NUMBER = context.issue.number;
-          github.rest.issues.createComment({
-            issue_number: context.issue.number,
-            owner: context.repo.owner,
-            repo: context.repo.repo,
-            body: `[![lite-badge](https://jupyterlite.rtfd.io/en/latest/_static/badge.svg)](https://xeus-cpp--${PR_NUMBER}.org.readthedocs.build/en/${PR_NUMBER}/xeus-cpp/lab/index.html) :point_left: Try a preview of the deployment on read the docs`
-          })
+      - name: Comment on the pull request with the Jupyter Lite link
+        # A full SHA: this job holds a token that can write.
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        with:
+          script: |
+            const {owner, repo} = context.repo
+            // A run on a fork's commit names no pull request: take the open
+            // ones whose head is its commit.
+            const pulls = await github.paginate(github.rest.pulls.list,
+              {owner, repo, state: 'open', per_page: 100})
+            for (const pr of pulls.filter(p => p.head.sha === process.env.HEAD_SHA)) {
+              const comments = await github.paginate(github.rest.issues.listComments,
+                {owner, repo, issue_number: pr.number, per_page: 100})
+              if (comments.some(c => c.user.login === 'github-actions[bot]'
+                                     && (c.body || '').includes('lite-badge')))
+                continue
+              await github.rest.issues.createComment({owner, repo, issue_number: pr.number,
+                body: `[![lite-badge](https://jupyterlite.rtfd.io/en/latest/_static/badge.svg)](https://xeus-cpp--${pr.number}.org.readthedocs.build/en/${pr.number}/xeus-cpp/lab/index.html) :point_left: Try a preview of the deployment on read the docs`})
+            }
