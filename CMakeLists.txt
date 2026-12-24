@@ -9,7 +9,6 @@
 cmake_minimum_required(VERSION 3.24)
 project(xeus-cpp)
 
-enable_language(CXX)
 set(CMAKE_CXX_EXTENSIONS NO)
 
 set(CMAKE_CXX_STANDARD 17)
@@ -239,8 +238,6 @@ set(XEUS_CPP_MAIN_SRC
 # Targets and link - Macros
 # =========================
 
-include(CheckCXXCompilerFlag)
-
 set(CMAKE_INSTALL_RPATH "${CMAKE_INSTALL_PREFIX}/lib;${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_LIBDIR}")
 list(REMOVE_DUPLICATES CMAKE_INSTALL_RPATH)
 
@@ -253,25 +250,6 @@ macro(xeus_cpp_set_common_options target_name)
         target_compile_options(${target_name} PUBLIC ${XEUS_CPP_WASM_KERNEL_EXTRA_FLAGS})
     else ()
         target_compile_options(${target_name} PUBLIC -fexceptions)
-    endif ()
-
-    if (CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR
-        CMAKE_CXX_COMPILER_ID MATCHES "GNU" OR
-        CMAKE_CXX_COMPILER_ID MATCHES "Intel")
-
-        if (EMSCRIPTEN)
-            target_compile_options(${target_name} PRIVATE -fPIC)
-        else ()
-            target_compile_options(${target_name} PUBLIC -Wunused-parameter -Wextra -Wreorder)
-        endif()
-
-        # C++17 flag
-        CHECK_CXX_COMPILER_FLAG("-std=c++17" HAS_CPP_17_FLAG)
-        if (HAS_CPP_17_FLAG)
-            target_compile_features(${target_name} PRIVATE cxx_std_17)
-        else ()
-            message(FATAL_ERROR "Unsupported compiler -- xeus-cpp requires C++17 support!")
-        endif ()
     endif ()
 
     if (APPLE)
@@ -326,8 +304,6 @@ macro(xeus_cpp_create_target target_name linkage output_name)
                           OUTPUT_NAME "lib${output_name}")
 
     target_compile_definitions(${target_name} PUBLIC "XEUS_CPP_EXPORTS")
-
-    target_compile_features(${target_name} PRIVATE cxx_std_17)
 
     target_include_directories(${target_name}
                                PUBLIC
@@ -447,7 +423,6 @@ endif ()
 if (XEUS_CPP_BUILD_EXECUTABLE)
     find_package(xeus-zmq ${xeus_zmq_REQUIRED_VERSION} REQUIRED)
     add_executable(xcpp ${XEUS_CPP_MAIN_SRC})
-    target_compile_features(xcpp PRIVATE cxx_std_17)
     xeus_cpp_set_common_options(xcpp)
     xeus_cpp_set_kernel_options(xcpp)
     target_link_libraries(xcpp PRIVATE xeus-zmq)
