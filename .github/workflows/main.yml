@@ -135,7 +135,7 @@ jobs:
                 --show-leak-kinds=definite,possible \
                 --gen-suppressions=all \
                 --suppressions="${SUPPRESSION_FILE}" \
-                test/test_xeus_cpp
+                build/test/test_xeus_cpp
           fi
 
       - name: Python tests Unix Systems
