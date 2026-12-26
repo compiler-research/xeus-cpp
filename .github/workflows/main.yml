@@ -98,6 +98,7 @@ jobs:
         if: ${{ runner.os != 'windows' }}
         shell: bash -l {0}
         run: |
+          set -e
           cmake -B build -S . \
            -DCMAKE_PREFIX_PATH=$CONDA_PREFIX \
            -DCMAKE_INSTALL_PREFIX=$CONDA_PREFIX \
@@ -158,6 +159,7 @@ jobs:
         if: ${{ success() && (matrix.coverage == true) }}
         shell: bash -l {0}
         run: |
+          set -e
           # Create lcov report
           # Find the current compiler version.
           CC=$(realpath `which c++`)
@@ -332,6 +334,7 @@ jobs:
       - name: Jupyter Lite integration
         shell: bash -l {0}
         run: |
+          set -e
           micromamba create -n xeus-lite-host jupyterlite-xeus -c conda-forge
           micromamba activate xeus-lite-host
           jupyter lite build --XeusAddon.prefix=${{ env.PREFIX }}
