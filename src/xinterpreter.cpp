@@ -85,7 +85,12 @@ Cpp::InterpRef createInterpreter(const Args& ExtraArgs = {})
         )
         != ClangArgs.end())
     {
-        Cpp::LoadLibrary("libomp");
+        // CppInterOp returns the error instead of printing it.
+        auto Loaded = Cpp::LoadLibrary("libomp");
+        if (!Loaded.ok())
+        {
+            std::cerr << "cannot load libomp: " << Loaded.message() << "\n";
+        }
     }
     return res;
 }
