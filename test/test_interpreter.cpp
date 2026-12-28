@@ -17,6 +17,7 @@
 #include "xeus-cpp/xeus_cpp_config.hpp"
 #include "xcpp/xmime.hpp"
 
+#include "../src/xinput_validator.hpp"
 #include "../src/xparser.hpp"
 #include "../src/xsystem.hpp"
 #include "../src/xmagics/os.hpp"
@@ -527,6 +528,43 @@ TEST_SUITE("is_complete_request")
         std::string code = "int main() {}";
         nl::json result = interpreter.is_complete_request(code);
         REQUIRE(result["status"] == "complete");
+    }
+
+    TEST_CASE("digit_separator_code")
+    {
+        xcpp::xinput_validator validator;
+
+        REQUIRE(xcpp::to_string(validator.validate("int x = 1'000;")) == "complete");
+        REQUIRE(xcpp::to_string(validator.validate("int h = 0xDEAD'BEEF;")) == "complete");
+        REQUIRE(xcpp::to_string(validator.validate("int b = 0b1010'1010;")) == "complete");
+    }
+
+    TEST_CASE("apostrophe_in_comments")
+    {
+        xcpp::xinput_validator validator;
+
+        REQUIRE(xcpp::to_string(validator.validate("/* don't crash */")) == "complete");
+        REQUIRE(xcpp::to_string(validator.validate("// don't crash")) == "complete");
+        REQUIRE(xcpp::to_string(validator.validate("/* it's ok */ int x = 1'000;")) == "complete");
+    }
+
+    TEST_CASE("unterminated_quoted_literals")
+    {
+        xcpp::xinput_validator validator;
+
+        REQUIRE(xcpp::to_string(validator.validate("std::string s = \"hello")) == "incomplete");
+        REQUIRE(xcpp::to_string(validator.validate("const char* s = \"abc\\")) == "incomplete");
+        REQUIRE(xcpp::to_string(validator.validate("char c = 'a")) == "incomplete");
+        REQUIRE(xcpp::to_string(validator.validate("std::string s = \"hello\";")) == "complete");
+        REQUIRE(xcpp::to_string(validator.validate("char c = '\\'';")) == "complete");
+    }
+
+    TEST_CASE("multiline_block_comment_with_apostrophe")
+    {
+        xcpp::xinput_validator validator;
+
+        REQUIRE(xcpp::to_string(validator.validate("/* don't")) == "incomplete");
+        REQUIRE(xcpp::to_string(validator.validate("still don't */ int x = 1;")) == "complete");
     }
 }
 
