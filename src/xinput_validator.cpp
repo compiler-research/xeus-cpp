@@ -189,10 +189,15 @@ namespace xcpp
     {
         auto kind = (*p_curr_pos == '"') ? token_kind::stringlit : token_kind::charlit;
         const char* start = p_curr_pos++;
-        while (true)
+        while (*p_curr_pos != '\0')
         {
             if (*p_curr_pos == '\\')
             {
+                if (*(p_curr_pos + 1) == '\0')
+                {
+                    ++p_curr_pos;
+                    break;
+                }
                 p_curr_pos += 2;
                 continue;
             }
@@ -201,6 +206,27 @@ namespace xcpp
                 return token(kind, start, std::size_t(p_curr_pos - start));
             }
         }
+        m_unterminated_quoted_string = true;
+        return token(kind, start, std::size_t(p_curr_pos - start));
+    }
+
+    bool xlexer::skip_block_comment()
+    {
+        while (*p_curr_pos != '\0')
+        {
+            if (*p_curr_pos == '*' && *(p_curr_pos + 1) == '/')
+            {
+                p_curr_pos += 2;
+                return true;
+            }
+            ++p_curr_pos;
+        }
+        return false;
+    }
+
+    bool xlexer::unterminated_quoted_string() const
+    {
+        return m_unterminated_quoted_string;
     }
 
     token xlexer::lex_punctuator()
@@ -269,8 +295,16 @@ namespace xcpp
     token xlexer::lex_constant()
     {
         const char* start = p_curr_pos;
+        bool prefixed = false;
         char c = *p_curr_pos++;
-        while (is_digit(c))
+        if (c == '0'
+            && (*p_curr_pos == 'x' || *p_curr_pos == 'X' || *p_curr_pos == 'b' || *p_curr_pos == 'B'))
+        {
+            c = *p_curr_pos++;
+            prefixed = true;
+        }
+        while (is_digit(c) || (prefixed && is_alpha(c))
+               || (c == '\'' && (is_digit(*p_curr_pos) || is_alpha(*p_curr_pos))))
         {
             c = *p_curr_pos++;
         }
@@ -332,6 +366,11 @@ namespace xcpp
         std::size_t nb_init_spaces = luthor.skip_whitespace();
         token tok, last_not_space_tok;
 
+        if (in_block_comment() && luthor.skip_block_comment())
+        {
+            m_parent_stack.pop_back();
+        }
+
         do
         {
             if (tok.kind() != token_kind::space)
@@ -363,8 +402,13 @@ namespace xcpp
                 case token_kind::l_square:
                 case token_kind::l_paren:
                 case token_kind::l_brace:
-                case token_kind::l_comment:
                     m_parent_stack.push_back(as_int(tok.kind()));
+                    break;
+                case token_kind::l_comment:
+                    if (!luthor.skip_block_comment())
+                    {
+                        m_parent_stack.push_back(as_int(tok.kind()));
+                    }
                     break;
                 case token_kind::r_square:
                 case token_kind::r_paren:
@@ -423,8 +467,9 @@ namespace xcpp
 
         const auto last_kind = last_not_space_tok.kind();
         const bool cont = (last_kind == token_kind::backslash || last_kind == token_kind::comma);
+        const bool unterminated = luthor.unterminated_quoted_string();
 
-        if (cont || (!m_parent_stack.empty() && res != validation_result::mismatch))
+        if (cont || ((!m_parent_stack.empty() || unterminated) && res != validation_result::mismatch))
         {
             res = validation_result::incomplete;
         }

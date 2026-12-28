@@ -83,6 +83,8 @@ namespace xcpp
         token lex_any_string();
         token read_to_end_of_line();
         std::size_t skip_whitespace();
+        bool skip_block_comment();
+        [[nodiscard]] bool unterminated_quoted_string() const;
 
     private:
 
@@ -96,6 +98,7 @@ namespace xcpp
 
         const char* p_start;
         const char* p_curr_pos;
+        bool m_unterminated_quoted_string = false;
     };
 
     enum class validation_result : std::uint8_t
