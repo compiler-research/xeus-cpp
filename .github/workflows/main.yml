@@ -25,7 +25,8 @@ jobs:
           target-host: 192.168.100.30
 
   build:
-    needs: prepare-dell  
+    needs: prepare-dell
+    name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
      
     strategy:
@@ -74,22 +75,13 @@ jobs:
         with:
           environment-file: environment-dev.yml
           init-shell: >-
-            ${{ runner.os == 'Windows' && 'powershell' || 'bash' }}
+            ${{ runner.os == 'Windows' && 'pwsh' || 'bash' }}
           environment-name: xeus-cpp
           post-cleanup: 'all'
 
       - name: Setup default Build Type on *nux
-        if: ${{ runner.os != 'windows' }}
-        run: |
-          os="${{ matrix.os }}"
-          if [[ "${{ matrix.debug }}" == "on" ]]; then
-            echo "BUILD_TYPE=Debug" >> $GITHUB_ENV
-          fi
-          if [[ "${os}" == "macos"* ]]; then
-            echo "ncpus=$(sysctl -n hw.ncpu)" >> $GITHUB_ENV
-          else
-            echo "ncpus=$(nproc --all)" >> $GITHUB_ENV
-          fi
+        if: ${{ runner.os != 'windows' && matrix.debug == 'on' }}
+        run: echo "BUILD_TYPE=Debug" >> "$GITHUB_ENV"
 
       - name: Set up MSVC developer environment
         if: ${{ runner.os == 'Windows' }}
@@ -97,55 +89,40 @@ jobs:
 
       - name: cmake configure
         if: ${{ runner.os == 'windows' }}
-        shell: powershell
+        shell: pwsh
         run: |
-          mkdir -p build
-          cd build
-          cmake .. -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$env:MAMBA_ROOT_PREFIX/envs/xeus-cpp" -DCMAKE_INSTALL_PREFIX="$env:MAMBA_ROOT_PREFIX/envs/xeus-cpp"
+          $PSNativeCommandUseErrorActionPreference = $true
+          cmake -B build -S . -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$env:MAMBA_ROOT_PREFIX/envs/xeus-cpp" -DCMAKE_INSTALL_PREFIX="$env:MAMBA_ROOT_PREFIX/envs/xeus-cpp"
 
       - name: cmake configure
         if: ${{ runner.os != 'windows' }}
         shell: bash -l {0}
         run: |
-          mkdir -p build
-          cd build
-          cmake .. \
+          set -e
+          cmake -B build -S . \
            -DCMAKE_PREFIX_PATH=$CONDA_PREFIX \
            -DCMAKE_INSTALL_PREFIX=$CONDA_PREFIX \
            -DXEUS_CPP_ENABLE_CODE_COVERAGE=${{ matrix.coverage }} \
-          -DCMAKE_COMPILE_WARNING_AS_ERROR=ON            \
+           -DCMAKE_COMPILE_WARNING_AS_ERROR=ON            \
            -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }}
 
       - name: build, run C++ tests & install
         if: ${{ runner.os == 'windows' }}
-        shell: powershell
+        shell: pwsh
         run: |
-          function Error-OnFailure {
-            param (
-                [Parameter(Mandatory)]
-                [ScriptBlock]$Command
-            )
-
-           & $Command
-
-           if ($LASTEXITCODE -ne 0) {
-              exit $LASTEXITCODE
-           }
-          }
+          $PSNativeCommandUseErrorActionPreference = $true
           cd build
-          set CL=/MP
-          Error-OnFailure { cmake --build . --target test_xeus_cpp  --parallel $env:ncpus --config Release }
-          Error-OnFailure { & "D:\a\xeus-cpp\xeus-cpp\build\test\test_xeus_cpp.exe" }
-          Error-OnFailure { cmake --build . --target install  --parallel $env:ncpus --config Release }
+          cmake --build . --target test_xeus_cpp  --parallel $env:ncpus --config Release
+          & "D:\a\xeus-cpp\xeus-cpp\build\test\test_xeus_cpp.exe"
+          cmake --build . --target install  --config Release
 
       - name: build, run C++ tests & install
         if: ${{ runner.os != 'windows' }}
         shell: bash -l {0}
         run: |
           set -e
-          cd build
-          make install -j ${{ env.ncpus }}
-          make -j ${{ env.ncpus }} check-xeus-cpp
+          cmake --build build --target install
+          cmake --build build --target check-xeus-cpp
           if [[ "${{ matrix.os }}" != "macos"* && "${{ matrix.debug }}" == "on" ]]; then
               sudo apt update
               sudo apt install libc6-dbg
@@ -153,20 +130,22 @@ jobs:
               valgrind --show-error-list=yes --track-origins=yes --error-exitcode=1 \
                 --show-leak-kinds=definite,possible \
                 --gen-suppressions=all \
-                test/test_xeus_cpp
+                build/test/test_xeus_cpp
           fi
 
       - name: Python tests Unix Systems
         if: ${{ runner.os != 'windows' }}
         shell: bash -l {0}
         run: |
+          set -e
           cd test
           pytest -sv .
   
       - name: Python tests Windows Systems
         if: ${{ runner.os == 'windows' }}
-        shell: powershell
+        shell: pwsh
         run: |
+          $PSNativeCommandUseErrorActionPreference = $true
           cd test
           pytest -sv test_xcpp_kernel.py 
 
@@ -174,6 +153,7 @@ jobs:
         if: ${{ success() && (matrix.coverage == true) }}
         shell: bash -l {0}
         run: |
+          set -e
           # Create lcov report
           # Find the current compiler version.
           CC=$(realpath `which c++`)
@@ -181,7 +161,7 @@ jobs:
           sudo apt install lcov
           # capture coverage info
           lcov --directory build/ --capture --output-file coverage.info --gcov-tool $CONDA_PREFIX/bin/gcov
-          lcov --remove coverage.info '/usr/*' "${HOME}"'/.cache/*' ${{ github.workspace }}'/test/*' --output-file coverage.info
+          lcov --remove coverage.info "${HOME}"'/.cache/*' ${{ github.workspace }}'/test/*' --output-file coverage.info
           # output coverage data for debugging (optional)
           lcov --list coverage.info
 
@@ -201,7 +181,6 @@ jobs:
         timeout-minutes: 30
 
   emscripten_wasm:
-
     runs-on: ${{ matrix.os }}
 
     strategy:
@@ -210,8 +189,24 @@ jobs:
         include:
           - name: ubu24
             os: ubuntu-24.04
+            sanitizer: none
           - name: osx15-arm
             os: macos-15
+            sanitizer: none
+
+          - name: ubu24-asan
+            os: ubuntu-24.04
+            sanitizer: address
+          - name: ubu24-ubsan
+            os: ubuntu-24.04
+            sanitizer: undefined
+
+          - name: osx15-arm-asan
+            os: macos-15
+            sanitizer: address
+          - name: osx15-arm-ubsan
+            os: macos-15
+            sanitizer: undefined
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -250,13 +245,25 @@ jobs:
           export PREFIX=$MAMBA_ROOT_PREFIX/envs/xeus-cpp-wasm-host
           echo "PREFIX=$PREFIX" >> $GITHUB_ENV
           export SYSROOT_PATH=$BUILD_PREFIX/opt/emsdk/upstream/emscripten/cache/sysroot
+          export SANITIZER_FLAGS=""
+          export SANITIZER_LINK_FLAGS=""
+
+          if [[ "${{ matrix.sanitizer }}" == "address" ]]; then
+            export SANITIZER_FLAGS="-fsanitize=address"
+            SANITIZER_LINK_FLAGS="-fsanitize=address -sALLOW_MEMORY_GROWTH=1"
+          elif [[ "${{ matrix.sanitizer }}" == "undefined" ]]; then
+            export SANITIZER_FLAGS="-fsanitize=undefined"
+            export SANITIZER_LINK_FLAGS="-fsanitize=undefined"
+          fi
 
           emcmake cmake \
-            -DCMAKE_BUILD_TYPE=Release                        \
-            -DCMAKE_INSTALL_PREFIX=$PREFIX                    \
-            -DCMAKE_FIND_ROOT_PATH=$PREFIX                    \
-            -DSYSROOT_PATH=$SYSROOT_PATH                      \
-            -DCMAKE_COMPILE_WARNING_AS_ERROR=ON               \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=$PREFIX \
+            -DCMAKE_FIND_ROOT_PATH=$PREFIX \
+            -DSYSROOT_PATH=$SYSROOT_PATH \
+            -DCMAKE_COMPILE_WARNING_AS_ERROR=ON \
+            -DCMAKE_CXX_FLAGS="${SANITIZER_FLAGS} -gsource-map" \
+            -DCMAKE_EXE_LINKER_FLAGS="${SANITIZER_LINK_FLAGS}" \
             ..
 
           emmake make check-xeus-cpp -j ${{ env.ncpus }}
@@ -348,6 +355,7 @@ jobs:
       - name: Jupyter Lite integration
         shell: bash -l {0}
         run: |
+          set -e
           micromamba create -n xeus-lite-host jupyterlite-xeus -c conda-forge
           micromamba activate xeus-lite-host
           jupyter lite build --XeusAddon.prefix=${{ env.PREFIX }}
