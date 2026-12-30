@@ -181,7 +181,6 @@ jobs:
         timeout-minutes: 30
 
   emscripten_wasm:
-
     runs-on: ${{ matrix.os }}
 
     strategy:
@@ -190,8 +189,24 @@ jobs:
         include:
           - name: ubu24
             os: ubuntu-24.04
+            sanitizer: none
           - name: osx15-arm
             os: macos-15
+            sanitizer: none
+
+          - name: ubu24-asan
+            os: ubuntu-24.04
+            sanitizer: address
+          - name: ubu24-ubsan
+            os: ubuntu-24.04
+            sanitizer: undefined
+
+          - name: osx15-arm-asan
+            os: macos-15
+            sanitizer: address
+          - name: osx15-arm-ubsan
+            os: macos-15
+            sanitizer: undefined
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -230,13 +245,25 @@ jobs:
           export PREFIX=$MAMBA_ROOT_PREFIX/envs/xeus-cpp-wasm-host
           echo "PREFIX=$PREFIX" >> $GITHUB_ENV
           export SYSROOT_PATH=$BUILD_PREFIX/opt/emsdk/upstream/emscripten/cache/sysroot
+          export SANITIZER_FLAGS=""
+          export SANITIZER_LINK_FLAGS=""
+
+          if [[ "${{ matrix.sanitizer }}" == "address" ]]; then
+            export SANITIZER_FLAGS="-fsanitize=address"
+            SANITIZER_LINK_FLAGS="-fsanitize=address -sALLOW_MEMORY_GROWTH=1"
+          elif [[ "${{ matrix.sanitizer }}" == "undefined" ]]; then
+            export SANITIZER_FLAGS="-fsanitize=undefined"
+            export SANITIZER_LINK_FLAGS="-fsanitize=undefined"
+          fi
 
           emcmake cmake \
-            -DCMAKE_BUILD_TYPE=Release                        \
-            -DCMAKE_INSTALL_PREFIX=$PREFIX                    \
-            -DCMAKE_FIND_ROOT_PATH=$PREFIX                    \
-            -DSYSROOT_PATH=$SYSROOT_PATH                      \
-            -DCMAKE_COMPILE_WARNING_AS_ERROR=ON               \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=$PREFIX \
+            -DCMAKE_FIND_ROOT_PATH=$PREFIX \
+            -DSYSROOT_PATH=$SYSROOT_PATH \
+            -DCMAKE_COMPILE_WARNING_AS_ERROR=ON \
+            -DCMAKE_CXX_FLAGS="${SANITIZER_FLAGS} -g" \
+            -DCMAKE_EXE_LINKER_FLAGS="${SANITIZER_LINK_FLAGS}" \
             ..
 
           emmake make check-xeus-cpp -j ${{ env.ncpus }}
