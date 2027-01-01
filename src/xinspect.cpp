@@ -75,19 +75,20 @@ namespace xcpp
                 // GetQualifiedName operates on a Decl; for a builtin or
                 // function-pointer Type with no underlying scope, fall back
                 // to the type's spelling.
-                if (auto klass = Cpp::GetScopeFromType(type))
+                if (auto klass = Cpp::GetScopeFromType(*type))
                 {
                     return Cpp::GetQualifiedName(klass);
                 }
-                return Cpp::GetTypeAsString(type);
+                return Cpp::GetTypeAsString(*type);
             }
 
             std::string id = "__Xeus_GetType_" + std::to_string(var_count++);
             std::string using_clause = "using " + id + " = __typeof__(" + expression + ");\n";
 
-            if (!Cpp::Declare(using_clause.c_str(), false))
+            auto Declared = Cpp::Declare(using_clause.c_str(), false);
+            if (Declared.ok())
             {
-                Cpp::DeclRef lookup = Cpp::GetNamed(id, nullptr);
+                Cpp::DeclRef lookup = Cpp::GetNamed(id, nullptr).value_or(nullptr);
                 Cpp::TypeRef canonical = Cpp::GetCanonicalType(Cpp::GetTypeFromScope(lookup));
                 if (auto klass = Cpp::GetScopeFromType(canonical))
                 {
@@ -95,6 +96,8 @@ namespace xcpp
                 }
                 return Cpp::GetTypeAsString(canonical);
             }
+            // CppInterOp returns the errors instead of printing them.
+            std::cerr << Declared.message() << "\n";
             return "";
         }
 

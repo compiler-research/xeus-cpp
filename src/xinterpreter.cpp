@@ -46,19 +46,22 @@ Cpp::InterpRef createInterpreter(const Args& ExtraArgs = {})
         )
         == ExtraArgs.end())
     {
-        resource_dir = Cpp::DetectResourceDir();
-        if (!resource_dir.empty())
+        auto Detected = Cpp::DetectResourceDir();
+        if (Detected)
         {
+            resource_dir = *std::move(Detected);
             ClangArgs.push_back("-resource-dir");
             ClangArgs.push_back(resource_dir.c_str());
         }
         else
         {
-            std::cerr << "Failed to detect the resource-dir\n";
+            std::cerr << "Failed to detect the resource-dir: " << Detected.message() << "\n";
         }
     }
     std::vector<std::string> CxxSystemIncludes;
-    Cpp::DetectSystemCompilerIncludePaths(CxxSystemIncludes);
+    // Without them the interpreter uses its own defaults, as it did when
+    // CppInterOp did not report this. Emscripten cannot run the compiler.
+    Cpp::DetectSystemCompilerIncludePaths(CxxSystemIncludes).ignore();
     for (const std::string& CxxInclude : CxxSystemIncludes)
     {
         ClangArgs.push_back("-isystem");
@@ -67,11 +70,13 @@ Cpp::InterpRef createInterpreter(const Args& ExtraArgs = {})
     ClangArgs.insert(ClangArgs.end(), ExtraArgs.begin(), ExtraArgs.end());
     // FIXME: We should process the kernel input options and conditionally pass
     // the gpu args here.
-    Cpp::InterpRef res = Cpp::CreateInterpreter(ClangArgs /*, {"-cuda"}*/);
-    if (!res)
+    auto Created = Cpp::CreateInterpreter(ClangArgs /*, {"-cuda"}*/);
+    if (!Created)
     {
-        return res;
+        std::cerr << "cannot create the interpreter: " << Created.message() << "\n";
+        return nullptr;
     }
+    Cpp::InterpRef res = *Created;
 
     // clang-repl does not load libomp.so when -fopenmp flag is used
     // we need to explicitly load it
@@ -340,12 +345,19 @@ namespace xcpp
         SilentStreamRedirectRAII silent_guard(config.silent);
 
         std::string err;
+        // CppInterOp returns the errors instead of printing them.
+        std::string diagnostics;
 
         // Attempt normal evaluation
         try
         {
             StreamRedirectRAII R(err);
-            compilation_result = Cpp::Process(code.c_str());
+            auto Processed = Cpp::Process(code.c_str());
+            compilation_result = !Processed.ok();
+            if (compilation_result)
+            {
+                diagnostics = Processed.message() + "\n";
+            }
         }
         catch (std::exception& e)
         {
@@ -361,6 +373,7 @@ namespace xcpp
 
         if (compilation_result)
         {
+            err += diagnostics;
             errorlevel = 1;
             ename = "Error: ";
             evalue = "Compilation error! " + err;
@@ -419,7 +432,8 @@ namespace xcpp
         auto text = split_line(code, delims, _cursor_pos);
         std::string to_complete = text.back().c_str();
 
-        Cpp::CodeComplete(results, code.c_str(), 1, _cursor_pos + 1);
+        // A failed completion offers no matches, as before.
+        Cpp::CodeComplete(results, code.c_str(), 1, _cursor_pos + 1).ignore();
 
         return xeus::create_complete_reply(results /*matches*/,
             cursor_pos - to_complete.length() /*cursor_start*/,
